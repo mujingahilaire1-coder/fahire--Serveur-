@@ -1,0 +1,30 @@
+const express = require('express');
+const cors = require('cors');
+const app = express();
+app.use(cors());
+app.use(express.json({limit:'10mb'}));
+let DB = {
+  users: [{boutique:'lualaba1', nom:'Mulunda', pass:'1234', role:'patron', bloque:false}],
+  agents: [],
+  operations: []
+};
+app.get('/', (req,res)=>{ res.json({ok:true, message:'FAHIRE SERVEUR CENTRAL - EN LIGNE', boutique:'lualaba1', patron:'Mulunda', operations:DB.operations.length}); });
+app.get('/health', (req,res)=>{ res.json({status:'ok'}); });
+app.post('/api/login', (req,res)=>{
+  let {boutique, nom, pass} = req.body;
+  let u = [...DB.users, ...DB.agents].find(x=>x.nom===nom && x.pass===pass && x.boutique===boutique);
+  if(!u) return res.json({ok:false, message:'Compte introuvable'});
+  if(u.bloque) return res.json({ok:false, message:'Compte bloque par le Patron'});
+  res.json({ok:true, user:{nom:u.nom, role:u.role, boutique:u.boutique}});
+});
+app.post('/api/agent', (req,res)=>{
+  let {nom, pass, boutique} = req.body;
+  if(DB.agents.find(a=>a.nom===nom)) return res.json({ok:false, message:'Agent existe deja'});
+  DB.agents.push({boutique, nom, pass, role:'agent', bloque:false});
+  res.json({ok:true, message:'Agent cree : '+nom});
+});
+app.get('/api/agents/:boutique', (req,res)=>{ res.json({ok:true, agents:[...DB.users, ...DB.agents].filter(u=>u.boutique===req.params.boutique)}); });
+app.post('/api/operation', (req,res)=>{ let op = req.body; op.timestamp = Date.now(); op.date = new Date().toLocaleString(); DB.operations.unshift(op); res.json({ok:true, message:'Operation recue'}); });
+app.get('/api/operations/:boutique', (req,res)=>{ res.json({ok:true, operations:DB.operations.filter(o=>o.boutique===req.params.boutique)}); });
+const PORT = process.env.PORT || 10000;
+app.listen(PORT, ()=> console.log('FAHIRE SERVEUR sur '+PORT));
